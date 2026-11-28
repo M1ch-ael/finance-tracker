@@ -1,0 +1,3 @@
+db.url=jdbc:h2:file:./data/finance
+db.user=sa
+db.password=
