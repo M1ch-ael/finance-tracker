@@ -1,16 +1,20 @@
 package com.finance.service.impl;
 
+import com.finance.dao.BudgetDao;
 import com.finance.dao.CategoryDao;
 import com.finance.dao.TransactionDao;
 import com.finance.dto.TransactionFilter;
 import com.finance.dto.TransactionRequest;
 import com.finance.dto.UserSession;
 import com.finance.exception.AccessDeniedException;
+import com.finance.exception.BusinessRuleException;
 import com.finance.exception.EntityNotFoundException;
 import com.finance.exception.ValidationException;
+import com.finance.model.Budget;
 import com.finance.model.Category;
 import com.finance.model.Transaction;
 import com.finance.model.TransactionStatus;
+import com.finance.model.TransactionType;
 import com.finance.security.AccessPolicy;
 import com.finance.service.TransactionService;
 
@@ -18,6 +22,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 public class TransactionServiceImpl implements TransactionService {
 
@@ -29,13 +34,15 @@ public class TransactionServiceImpl implements TransactionService {
 
     private final TransactionDao transactionDao;
     private final CategoryDao categoryDao;
+    private final BudgetDao budgetDao;
     private final AccessPolicy accessPolicy;
     private final Clock clock;
 
     public TransactionServiceImpl(TransactionDao transactionDao, CategoryDao categoryDao,
-                                  AccessPolicy accessPolicy, Clock clock) {
+                                  BudgetDao budgetDao, AccessPolicy accessPolicy, Clock clock) {
         this.transactionDao = transactionDao;
         this.categoryDao = categoryDao;
+        this.budgetDao = budgetDao;
         this.accessPolicy = accessPolicy;
         this.clock = clock;
     }
@@ -47,10 +54,12 @@ public class TransactionServiceImpl implements TransactionService {
         if (category.userId() != session.id()) {
             throw new AccessDeniedException("Category belongs to another user");
         }
-        // дата в будущем: транзакция запланирована, иначе уже проведена
         TransactionStatus status = request.date().isAfter(LocalDate.now(clock))
                 ? TransactionStatus.PLANNED
                 : TransactionStatus.COMPLETED;
+        if (status == TransactionStatus.COMPLETED) {
+            checkBudget(session.id(), category, request.date(), request.amount(), null);
+        }
         return transactionDao.create(new Transaction(0, session.id(), category.id(),
                 request.amount(), cleanDescription(request.description()), request.date(), status, null));
     }
@@ -82,12 +91,15 @@ public class TransactionServiceImpl implements TransactionService {
         Transaction existing = load(id);
         accessPolicy.requireOwnerOrAdmin(session, existing.userId());
         if (existing.status() == TransactionStatus.CANCELLED) {
-            throw new ValidationException("Cancelled transaction cannot be edited");
+            throw new BusinessRuleException("Cancelled transaction cannot be edited");
         }
         validate(request);
         Category category = loadCategory(request.categoryId());
         if (category.userId() != existing.userId()) {
             throw new AccessDeniedException("Category belongs to another user");
+        }
+        if (existing.status() == TransactionStatus.COMPLETED) {
+            checkBudget(existing.userId(), category, request.date(), request.amount(), existing);
         }
         Transaction updated = new Transaction(existing.id(), existing.userId(), category.id(),
                 request.amount(), cleanDescription(request.description()), request.date(),
@@ -97,10 +109,61 @@ public class TransactionServiceImpl implements TransactionService {
     }
 
     @Override
+    public Transaction changeStatus(UserSession session, long id, TransactionStatus target) {
+        Transaction existing = load(id);
+        accessPolicy.requireOwnerOrAdmin(session, existing.userId());
+        if (target == null) {
+            throw new ValidationException("Target status is required");
+        }
+        if (!existing.status().canTransitionTo(target)) {
+            throw new BusinessRuleException(
+                    "Cannot change status from " + existing.status() + " to " + target);
+        }
+        if (target == TransactionStatus.COMPLETED) {
+            Category category = loadCategory(existing.categoryId());
+            checkBudget(existing.userId(), category, existing.date(), existing.amount(), null);
+        }
+        transactionDao.updateStatus(id, target);
+        return new Transaction(existing.id(), existing.userId(), existing.categoryId(),
+                existing.amount(), existing.description(), existing.date(), target, existing.createdAt());
+    }
+
+    @Override
     public void delete(UserSession session, long id) {
         Transaction existing = load(id);
         accessPolicy.requireOwnerOrAdmin(session, existing.userId());
         transactionDao.delete(id);
+    }
+
+    /**
+     * Проверяет, что проведение расхода не превысит месячный лимит категории.
+     * replaced - старая версия редактируемой транзакции: её сумма не должна считаться дважды.
+     */
+    private void checkBudget(long userId, Category category, LocalDate date,
+                             BigDecimal newAmount, Transaction replaced) {
+        if (category.type() != TransactionType.EXPENSE) {
+            return;
+        }
+        LocalDate monthStart = date.withDayOfMonth(1);
+        Optional<Budget> budget = budgetDao.find(userId, category.id(), monthStart);
+        if (budget.isEmpty()) {
+            return;
+        }
+        LocalDate monthEnd = monthStart.plusMonths(1).minusDays(1);
+        BigDecimal spent = transactionDao.sumAmount(
+                userId, category.id(), TransactionStatus.COMPLETED, monthStart, monthEnd);
+        if (replaced != null
+                && replaced.status() == TransactionStatus.COMPLETED
+                && replaced.categoryId() == category.id()
+                && !replaced.date().isBefore(monthStart)
+                && !replaced.date().isAfter(monthEnd)) {
+            spent = spent.subtract(replaced.amount());
+        }
+        BigDecimal limit = budget.get().limitAmount();
+        if (spent.add(newAmount).compareTo(limit) > 0) {
+            throw new BusinessRuleException("Budget exceeded for '" + category.name() + "': limit "
+                    + limit + ", already spent " + spent + ", remaining " + limit.subtract(spent));
+        }
     }
 
     private Transaction load(long id) {
