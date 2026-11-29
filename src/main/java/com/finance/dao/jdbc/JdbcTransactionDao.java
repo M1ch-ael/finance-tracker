@@ -8,6 +8,7 @@ import com.finance.exception.EntityNotFoundException;
 import com.finance.model.Transaction;
 import com.finance.model.TransactionStatus;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -189,5 +190,28 @@ public class JdbcTransactionDao implements TransactionDao {
                 rs.getObject("tx_date", LocalDate.class),
                 TransactionStatus.valueOf(rs.getString("status")),
                 rs.getObject("created_at", LocalDateTime.class));
+    }
+
+    private static final String SUM_AMOUNT =
+            "SELECT COALESCE(SUM(amount), 0) FROM transactions "
+                    + "WHERE user_id = ? AND category_id = ? AND status = ? AND tx_date >= ? AND tx_date <= ?";
+
+    @Override
+    public BigDecimal sumAmount(long userId, long categoryId, TransactionStatus status,
+                                LocalDate from, LocalDate to) {
+        try (Connection connection = connectionFactory.getConnection();
+             PreparedStatement ps = connection.prepareStatement(SUM_AMOUNT)) {
+            ps.setLong(1, userId);
+            ps.setLong(2, categoryId);
+            ps.setString(3, status.name());
+            ps.setObject(4, from);
+            ps.setObject(5, to);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getBigDecimal(1);
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Cannot calculate sum", e);
+        }
     }
 }

@@ -4,6 +4,8 @@ import com.finance.dto.TransactionFilter;
 import com.finance.model.Transaction;
 import com.finance.model.TransactionStatus;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,4 +23,7 @@ public interface TransactionDao {
     void updateStatus(long id, TransactionStatus status);
 
     void delete(long id);
+
+    /** Сумма транзакций пользователя по категории и статусу за период (включительно). 0, если нет записей. */
+    BigDecimal sumAmount(long userId, long categoryId, TransactionStatus status, LocalDate from, LocalDate to);
 }
