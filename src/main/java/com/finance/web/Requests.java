@@ -8,7 +8,9 @@ import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public final class Requests {
@@ -61,6 +63,21 @@ public final class Requests {
             }
         } catch (IllegalArgumentException e) {
             throw new ValidationException("Invalid query string");
+        }
+        return result;
+    }
+
+    /** Части пути после базового: для /api/transactions/5/status при base=/api/transactions это ["5", "status"]. */
+    public static List<String> segments(HttpExchange exchange, String base) {
+        String tail = exchange.getRequestURI().getPath().substring(base.length());
+        if (!tail.isEmpty() && !tail.startsWith("/")) {
+            throw new ValidationException("Invalid path");
+        }
+        List<String> result = new ArrayList<>();
+        for (String part : tail.split("/")) {
+            if (!part.isEmpty()) {
+                result.add(part);
+            }
         }
         return result;
     }
