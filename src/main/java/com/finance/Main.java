@@ -9,13 +9,11 @@ import com.finance.security.AccessPolicy;
 import com.finance.security.PasswordHasher;
 import com.finance.service.*;
 import com.finance.service.impl.*;
-import com.finance.ui.AppServices;
-import com.finance.ui.LoginFrame;
-import com.finance.ui.MainFrame;
+import com.finance.web.*;
 
-import javax.swing.*;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.Map;
 
 public class Main {
 
@@ -46,14 +44,17 @@ public class Main {
         AnalyticsService analyticsService = new AnalyticsServiceImpl(analyticsDao, accessPolicy);
 
 
-        AppServices services = new AppServices(
-                authService, categoryService, transactionService, budgetService, analyticsService);
 
-        SwingUtilities.invokeLater(() ->
-                new LoginFrame(authService,
-                        session -> new MainFrame(session, services).setVisible(true))
-                        .setVisible(true));
+        WebServer webServer = new WebServer(config.getInt("server.port"), 8);
 
+        webServer.register("/api/health", new ApiHandler(exchange -> {
+            Requests.requireMethod(exchange, "GET");
+            Responses.json(exchange, 200, Map.of("status", "ok"));
+        }));
+        webServer.register("/", new StaticHandler());
+
+        Runtime.getRuntime().addShutdownHook(new Thread(webServer::stop, "shutdown-hook"));
+        webServer.start();
 
     }
 }

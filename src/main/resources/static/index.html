@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Finance Tracker</title>
+</head>
+<body>
+<h1>Finance Tracker</h1>
+<p id="status">Проверка сервера...</p>
+<script>
+    fetch('/api/health')
+        .then(r => r.json())
+        .then(d => document.getElementById('status').textContent = 'Сервер: ' + d.status)
+        .catch(() => document.getElementById('status').textContent = 'Сервер недоступен');
+</script>
+</body>
+</html>

@@ -35,4 +35,13 @@ public final class AppConfig {
         }
         return value;
     }
+
+    public int getInt(String key) {
+        String value = get(key);
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException e) {
+            throw new AppException("Config key " + key + " must be an integer: " + value, e);
+        }
+    }
 }

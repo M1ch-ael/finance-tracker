@@ -3,3 +3,4 @@ db.user=sa
 db.password=
 admin.username=admin
 admin.password=admin123
+server.port=8080
