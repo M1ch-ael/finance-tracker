@@ -9,7 +9,11 @@ import com.finance.security.AccessPolicy;
 import com.finance.security.PasswordHasher;
 import com.finance.service.*;
 import com.finance.service.impl.*;
+import com.finance.ui.AppServices;
+import com.finance.ui.LoginFrame;
+import com.finance.ui.MainFrame;
 
+import javax.swing.*;
 import java.nio.file.Path;
 import java.time.Clock;
 
@@ -42,9 +46,13 @@ public class Main {
         AnalyticsService analyticsService = new AnalyticsServiceImpl(analyticsDao, accessPolicy);
 
 
+        AppServices services = new AppServices(
+                authService, categoryService, transactionService, budgetService, analyticsService);
 
-
-
+        SwingUtilities.invokeLater(() ->
+                new LoginFrame(authService,
+                        session -> new MainFrame(session, services).setVisible(true))
+                        .setVisible(true));
 
 
     }
