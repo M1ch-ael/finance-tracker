@@ -2,16 +2,128 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Finance Tracker</title>
+    <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<h1>Finance Tracker</h1>
-<p id="status">Проверка сервера...</p>
-<script>
-    fetch('/api/health')
-        .then(r => r.json())
-        .then(d => document.getElementById('status').textContent = 'Сервер: ' + d.status)
-        .catch(() => document.getElementById('status').textContent = 'Сервер недоступен');
-</script>
+
+<section id="auth-view" class="card narrow hidden">
+    <h1>Finance Tracker</h1>
+    <p class="muted">Дневник доходов и расходов</p>
+    <div id="auth-error" class="error hidden"></div>
+    <label>Логин <input id="auth-username" autocomplete="username"></label>
+    <label>Пароль <input id="auth-password" type="password" autocomplete="current-password"></label>
+    <div class="row">
+        <button id="btn-login">Войти</button>
+        <button id="btn-register" class="secondary">Зарегистрироваться</button>
+    </div>
+</section>
+
+<main id="app-view" class="hidden">
+    <header>
+        <h1>Finance Tracker</h1>
+        <div class="row">
+            <span id="user-info" class="muted"></span>
+            <button id="btn-logout" class="secondary">Выйти</button>
+        </div>
+    </header>
+
+    <div id="app-error" class="error hidden"></div>
+
+    <section class="card">
+        <div class="row between">
+            <h2>Баланс за месяц</h2>
+            <input type="month" id="month">
+        </div>
+        <div class="stats">
+            <div class="stat"><span class="muted">Доходы</span><strong id="stat-income" class="income">0.00</strong></div>
+            <div class="stat"><span class="muted">Расходы</span><strong id="stat-expense" class="expense">0.00</strong></div>
+            <div class="stat"><span class="muted">Баланс</span><strong id="stat-balance">0.00</strong></div>
+        </div>
+        <h3>Расходы по категориям</h3>
+        <table>
+            <thead><tr><th>Категория</th><th class="num">Сумма</th><th class="num">Операций</th><th class="num">Средняя</th></tr></thead>
+            <tbody id="cat-totals"></tbody>
+        </table>
+    </section>
+
+    <section class="card">
+        <h2 id="form-title">Новая транзакция</h2>
+        <div class="form-grid">
+            <label>Категория <select id="t-category"></select></label>
+            <label>Сумма <input id="t-amount" type="number" step="0.01" min="0"></label>
+            <label>Дата <input id="t-date" type="date"></label>
+            <label>Описание <input id="t-description" maxlength="255"></label>
+        </div>
+        <div class="row">
+            <button id="t-submit">Добавить</button>
+            <button id="t-cancel" class="secondary hidden">Отмена</button>
+        </div>
+        <p class="muted small">Дата в будущем создаёт запланированную транзакцию, иначе она сразу проводится.</p>
+    </section>
+
+    <section class="card">
+        <h2>Транзакции</h2>
+        <div class="filters">
+            <label>С <input type="date" id="f-from"></label>
+            <label>По <input type="date" id="f-to"></label>
+            <label>Категория <select id="f-category"></select></label>
+            <label>Тип
+                <select id="f-type">
+                    <option value="">Все</option>
+                    <option value="INCOME">Доход</option>
+                    <option value="EXPENSE">Расход</option>
+                </select>
+            </label>
+            <label>Статус
+                <select id="f-status">
+                    <option value="">Все</option>
+                    <option value="PLANNED">Запланирована</option>
+                    <option value="COMPLETED">Проведена</option>
+                    <option value="CANCELLED">Отменена</option>
+                </select>
+            </label>
+            <label>Поиск <input id="f-q" placeholder="по описанию"></label>
+            <label>Сортировка
+                <select id="f-sort">
+                    <option value="DATE_DESC">Дата: новые</option>
+                    <option value="DATE_ASC">Дата: старые</option>
+                    <option value="AMOUNT_DESC">Сумма: больше</option>
+                    <option value="AMOUNT_ASC">Сумма: меньше</option>
+                </select>
+            </label>
+            <button id="f-reset" class="secondary">Сбросить</button>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>Дата</th><th>Категория</th><th>Описание</th><th class="num">Сумма</th><th>Статус</th><th></th></tr>
+                </thead>
+                <tbody id="tx-body"></tbody>
+            </table>
+        </div>
+        <div class="row center">
+            <button id="p-prev" class="secondary">&larr;</button>
+            <span id="p-label"></span>
+            <button id="p-next" class="secondary">&rarr;</button>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Категории</h2>
+        <div class="row">
+            <input id="c-name" placeholder="Название" maxlength="50">
+            <select id="c-type">
+                <option value="EXPENSE">Расход</option>
+                <option value="INCOME">Доход</option>
+            </select>
+            <button id="c-add">Добавить</button>
+        </div>
+        <ul id="c-list" class="chips"></ul>
+    </section>
+</main>
+
+<script src="/app.js"></script>
 </body>
 </html>
