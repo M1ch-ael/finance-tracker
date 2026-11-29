@@ -59,6 +59,7 @@ public class Main {
         new CategoryController(categoryService, sessionManager).registerRoutes(webServer);
         new TransactionController(transactionService, sessionManager).registerRoutes(webServer);
         new BudgetController(budgetService, sessionManager).registerRoutes(webServer);
+        new AnalyticsController(analyticsService, sessionManager).registerRoutes(webServer);
 
         Runtime.getRuntime().addShutdownHook(new Thread(webServer::stop, "shutdown-hook"));
         webServer.start();
