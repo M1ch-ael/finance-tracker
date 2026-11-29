@@ -1,3 +1,5 @@
 db.url=jdbc:h2:file:./data/finance
 db.user=sa
 db.password=
+admin.username=admin
+admin.password=admin123
