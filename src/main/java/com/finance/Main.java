@@ -43,6 +43,8 @@ public class Main {
         AnalyticsDao analyticsDao = new JdbcAnalyticsDao(connectionFactory);
         AnalyticsService analyticsService = new AnalyticsServiceImpl(analyticsDao, accessPolicy);
 
+        ExportService exportService = new ExportServiceImpl(transactionService, categoryDao, accessPolicy);
+
 
 
         WebServer webServer = new WebServer(config.getInt("server.port"), 8);
@@ -60,10 +62,10 @@ public class Main {
         new TransactionController(transactionService, sessionManager).registerRoutes(webServer);
         new BudgetController(budgetService, sessionManager).registerRoutes(webServer);
         new AnalyticsController(analyticsService, sessionManager).registerRoutes(webServer);
+        new ExportController(exportService, sessionManager).registerRoutes(webServer);
 
         Runtime.getRuntime().addShutdownHook(new Thread(webServer::stop, "shutdown-hook"));
         webServer.start();
-
 
 
 

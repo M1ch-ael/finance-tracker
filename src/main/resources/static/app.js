@@ -170,8 +170,8 @@ async function loadBalance() {
         el('td', {className: 'num', textContent: money(t.average)}))));
 }
 
-async function loadTransactions() {
-    const params = new URLSearchParams({page, size: PAGE_SIZE});
+function filterParams() {
+    const params = new URLSearchParams();
     const filters = [['from', 'f-from'], ['to', 'f-to'], ['categoryId', 'f-category'],
         ['type', 'f-type'], ['status', 'f-status'], ['q', 'f-q'], ['sort', 'f-sort']];
     for (const [key, id] of filters) {
@@ -180,6 +180,13 @@ async function loadTransactions() {
             params.set(key, value);
         }
     }
+    return params;
+}
+
+async function loadTransactions() {
+    const params = filterParams();
+    params.set('page', page);
+    params.set('size', PAGE_SIZE);
     const result = await api('GET', '/api/transactions?' + params);
 
     if (result.items.length === 0) {
@@ -192,6 +199,29 @@ async function loadTransactions() {
     $('p-prev').disabled = result.page <= 1;
     $('p-next').disabled = !result.hasNext;
 }
+
+async function exportCsv() {
+    await guarded(async () => {
+        const response = await fetch('/api/export/transactions.csv?' + filterParams());
+        if (!response.ok) {
+            let message = 'Ошибка ' + response.status;
+            try {
+                message = (await response.json()).error;
+            } catch {
+                // тело ответа не JSON: оставляем общее сообщение
+            }
+            throw Object.assign(new Error(message), {status: response.status});
+        }
+        const url = URL.createObjectURL(await response.blob());
+        const link = el('a', {href: url, download: 'transactions.csv'});
+        document.body.append(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    });
+}
+
+$('f-export').onclick = exportCsv;
 
 function transactionRow(t) {
     const category = categoryOf(t.categoryId);
