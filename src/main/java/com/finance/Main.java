@@ -53,8 +53,14 @@ public class Main {
         }));
         webServer.register("/", new StaticHandler());
 
+        SessionManager sessionManager = new SessionManager(Clock.systemDefaultZone());
+        new AuthController(authService, sessionManager).registerRoutes(webServer);
+
         Runtime.getRuntime().addShutdownHook(new Thread(webServer::stop, "shutdown-hook"));
         webServer.start();
+
+
+
 
     }
 }
