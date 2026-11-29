@@ -3,13 +3,11 @@ package com.finance.web;
 import com.finance.dto.Page;
 import com.finance.dto.TransactionFilter;
 import com.finance.dto.TransactionRequest;
-import com.finance.dto.TransactionSort;
 import com.finance.dto.UserSession;
 import com.finance.exception.MethodNotAllowedException;
 import com.finance.exception.ValidationException;
 import com.finance.model.Transaction;
 import com.finance.model.TransactionStatus;
-import com.finance.model.TransactionType;
 import com.finance.service.TransactionService;
 import com.sun.net.httpserver.HttpExchange;
 
@@ -87,21 +85,9 @@ public class TransactionController {
         if (size < 1 || size > MAX_PAGE_SIZE) {
             throw new ValidationException("Size must be between 1 and " + MAX_PAGE_SIZE);
         }
-        Long requestedUser = Params.optionalLong(q.get("userId"), "userId");
-        long ownerId = requestedUser != null ? requestedUser : user.id();
-
         // запрашиваем на одну строку больше, чтобы узнать, есть ли следующая страница
-        TransactionFilter filter = new TransactionFilter(
-                ownerId,
-                Params.date(q.get("from"), "from"),
-                Params.date(q.get("to"), "to"),
-                Params.optionalLong(q.get("categoryId"), "categoryId"),
-                Params.enumValue(TransactionType.class, q.get("type"), "type"),
-                Params.enumValue(TransactionStatus.class, q.get("status"), "status"),
-                q.get("q"),
-                Params.enumValue(TransactionSort.class, q.get("sort"), "sort"),
-                size + 1,
-                (page - 1) * size);
+        TransactionFilter filter = FilterParams.parse(
+                q, FilterParams.owner(q, user), size + 1, (page - 1) * size);
 
         List<Transaction> rows = transactionService.search(user, filter);
         boolean hasNext = rows.size() > size;
