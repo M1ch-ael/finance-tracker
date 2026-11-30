@@ -69,7 +69,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public void ensureDefaultAdmin(String username, String password) {
-        if (userDao.count() == 0) {
+        if (userDao.findByUsername(username).isEmpty()) {
             createUser(username, password, Role.ADMIN);
             LOG.info("Default admin created: " + username);
         }

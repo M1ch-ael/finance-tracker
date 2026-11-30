@@ -46,4 +46,12 @@ class AuthServiceTest {
 
         assertThrows(AuthenticationException.class, () -> app.auth.login("alice", "wrong"));
     }
+
+    @Test
+    void defaultAdminIsCreatedOnlyOnce() {
+        app.auth.ensureDefaultAdmin("admin", "admin123");
+        app.auth.ensureDefaultAdmin("admin", "admin123");
+
+        assertEquals(1, app.users.count());
+    }
 }
