@@ -92,6 +92,7 @@ async function showApp() {
     setVisible($('auth-view'), false);
     setVisible($('app-view'), true);
     $('user-info').textContent = me.username + ' (' + me.role + ')';
+    setVisible($('admin-card'), me.role === 'ADMIN');
     $('t-date').value = today();
     await guarded(refreshAll);
 }
@@ -116,7 +117,32 @@ async function doAuth(register) {
 
 async function refreshAll() {
     await loadCategories();
-    await Promise.all([loadBalance(), loadTransactions()]);
+    const tasks = [loadBalance(), loadTransactions()];
+    if (me.role === 'ADMIN') {
+        tasks.push(loadUsers());
+    }
+    await Promise.all(tasks);
+}
+
+async function loadUsers() {
+    const users = await api('GET', '/api/admin/users');
+    $('users-body').replaceChildren(...users.map(u => el('tr', {},
+        el('td', {textContent: String(u.id)}),
+        el('td', {textContent: u.username}),
+        el('td', {textContent: u.role}),
+        el('td', {className: 'num', textContent: String(u.transactionCount)}),
+        el('td', {className: 'actions'},
+            u.id === me.id ? '' : button('Удалить', () => deleteUser(u), 'danger')))));
+}
+
+async function deleteUser(user) {
+    if (!confirm('Удалить пользователя «' + user.username + '» вместе со всеми его данными? Это необратимо.')) {
+        return;
+    }
+    await guarded(async () => {
+        await api('DELETE', '/api/admin/users/' + user.id);
+        await loadUsers();
+    });
 }
 
 async function loadCategories() {

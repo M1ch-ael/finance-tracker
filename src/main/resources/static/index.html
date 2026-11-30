@@ -123,6 +123,15 @@
         </div>
         <ul id="c-list" class="chips"></ul>
     </section>
+
+    <section id="admin-card" class="card hidden">
+        <h2>Пользователи (администратор)</h2>
+        <p class="muted small">Администратор видит только логины и число операций. Суммы и транзакции пользователей ему недоступны.</p>
+        <table>
+            <thead><tr><th>ID</th><th>Логин</th><th>Роль</th><th class="num">Операций</th><th></th></tr></thead>
+            <tbody id="users-body"></tbody>
+        </table>
+    </section>
 </main>
 
 <script src="/app.js"></script>

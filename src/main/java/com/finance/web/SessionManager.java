@@ -87,4 +87,9 @@ public class SessionManager {
         }
         return null;
     }
+
+    /** Завершает все сессии пользователя, например при его удалении. */
+    public void invalidateUser(long userId) {
+        sessions.values().removeIf(entry -> entry.user().id() == userId);
+    }
 }

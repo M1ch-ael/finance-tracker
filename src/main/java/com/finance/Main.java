@@ -4,6 +4,7 @@ import com.finance.config.AppConfig;
 import com.finance.dao.*;
 import com.finance.dao.jdbc.*;
 import com.finance.db.ConnectionFactory;
+import com.finance.db.JdbcUnitOfWork;
 import com.finance.db.SchemaInitializer;
 import com.finance.security.AccessPolicy;
 import com.finance.security.PasswordHasher;
@@ -25,6 +26,8 @@ public class Main {
 
         new SchemaInitializer(connectionFactory).init();
 
+        UnitOfWork unitOfWork = new JdbcUnitOfWork(connectionFactory);
+
         PasswordHasher hasher = new PasswordHasher();
         UserDao userDao = new JdbcUserDao(connectionFactory);
         AuthService authService = new AuthServiceImpl(userDao, hasher);
@@ -43,9 +46,10 @@ public class Main {
         AnalyticsDao analyticsDao = new JdbcAnalyticsDao(connectionFactory);
         AnalyticsService analyticsService = new AnalyticsServiceImpl(analyticsDao, accessPolicy);
 
+        AdminService adminService = new AdminServiceImpl(
+                userDao, categoryDao, transactionDao, budgetDao, unitOfWork, accessPolicy);
+
         ExportService exportService = new ExportServiceImpl(transactionService, categoryDao, accessPolicy);
-
-
 
         WebServer webServer = new WebServer(config.getInt("server.port"), 8);
 
@@ -63,6 +67,7 @@ public class Main {
         new BudgetController(budgetService, sessionManager).registerRoutes(webServer);
         new AnalyticsController(analyticsService, sessionManager).registerRoutes(webServer);
         new ExportController(exportService, sessionManager).registerRoutes(webServer);
+        new AdminController(adminService, sessionManager).registerRoutes(webServer);
 
         Runtime.getRuntime().addShutdownHook(new Thread(webServer::stop, "shutdown-hook"));
         webServer.start();
