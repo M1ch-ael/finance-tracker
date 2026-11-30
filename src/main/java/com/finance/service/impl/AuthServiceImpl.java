@@ -1,14 +1,19 @@
 package com.finance.service.impl;
 
+import com.finance.dao.CategoryDao;
+import com.finance.dao.UnitOfWork;
 import com.finance.dao.UserDao;
 import com.finance.dto.UserSession;
 import com.finance.exception.AuthenticationException;
 import com.finance.exception.ValidationException;
+import com.finance.model.Category;
 import com.finance.model.Role;
+import com.finance.model.TransactionType;
 import com.finance.model.User;
 import com.finance.security.PasswordHasher;
 import com.finance.service.AuthService;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -19,11 +24,25 @@ public class AuthServiceImpl implements AuthService {
     private static final Pattern USERNAME = Pattern.compile("^[A-Za-z0-9_]{3,30}$");
     private static final int MIN_PASSWORD_LENGTH = 6;
 
+    private record CategoryTemplate(String name, TransactionType type) { }
+
+    private static final List<CategoryTemplate> DEFAULT_CATEGORIES = List.of(
+            new CategoryTemplate("Зарплата", TransactionType.INCOME),
+            new CategoryTemplate("Продукты", TransactionType.EXPENSE),
+            new CategoryTemplate("Транспорт", TransactionType.EXPENSE),
+            new CategoryTemplate("Жильё", TransactionType.EXPENSE),
+            new CategoryTemplate("Развлечения", TransactionType.EXPENSE));
+
     private final UserDao userDao;
+    private final CategoryDao categoryDao;
+    private final UnitOfWork unitOfWork;
     private final PasswordHasher hasher;
 
-    public AuthServiceImpl(UserDao userDao, PasswordHasher hasher) {
+    public AuthServiceImpl(UserDao userDao, CategoryDao categoryDao,
+                           UnitOfWork unitOfWork, PasswordHasher hasher) {
         this.userDao = userDao;
+        this.categoryDao = categoryDao;
+        this.unitOfWork = unitOfWork;
         this.hasher = hasher;
     }
 
@@ -59,12 +78,21 @@ public class AuthServiceImpl implements AuthService {
     private UserSession createUser(String username, String password, Role role) {
         validate(username, password);
         String name = username.trim();
-        if (userDao.findByUsername(name).isPresent()) {
-            throw new ValidationException("Username is already taken: " + name);
-        }
+        // тяжёлое хеширование делаем до транзакции: не держим соединение и блокировки зря
         String salt = hasher.generateSalt();
         String hash = hasher.hash(password, salt);
-        User created = userDao.create(new User(0, name, hash, salt, role));
+
+        // пользователь и его стартовые категории создаются вместе или не создаются вовсе
+        User created = unitOfWork.execute(() -> {
+            if (userDao.findByUsername(name).isPresent()) {
+                throw new ValidationException("Username is already taken: " + name);
+            }
+            User user = userDao.create(new User(0, name, hash, salt, role));
+            for (CategoryTemplate template : DEFAULT_CATEGORIES) {
+                categoryDao.create(new Category(0, user.id(), template.name(), template.type()));
+            }
+            return user;
+        });
         return toSession(created);
     }
 

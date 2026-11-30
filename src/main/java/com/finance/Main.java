@@ -30,20 +30,24 @@ public class Main {
 
         PasswordHasher hasher = new PasswordHasher();
         UserDao userDao = new JdbcUserDao(connectionFactory);
-        AuthService authService = new AuthServiceImpl(userDao, hasher);
+        CategoryDao categoryDao = new JdbcCategoryDao(connectionFactory);
+        TransactionDao transactionDao = new JdbcTransactionDao(connectionFactory);
+        BudgetDao budgetDao = new JdbcBudgetDao(connectionFactory);
+        AnalyticsDao analyticsDao = new JdbcAnalyticsDao(connectionFactory);
+
+        AuthService authService = new AuthServiceImpl(userDao, categoryDao, unitOfWork, hasher);
         authService.ensureDefaultAdmin(config.get("admin.username"), config.get("admin.password"));
 
         AccessPolicy accessPolicy = new AccessPolicy();
-        CategoryDao categoryDao = new JdbcCategoryDao(connectionFactory);
-        TransactionDao transactionDao = new JdbcTransactionDao(connectionFactory);
+
         CategoryService categoryService = new CategoryServiceImpl(categoryDao, transactionDao, accessPolicy);
 
-        BudgetDao budgetDao = new JdbcBudgetDao(connectionFactory);
+
         TransactionService transactionService = new TransactionServiceImpl(
                 transactionDao, categoryDao, budgetDao, accessPolicy, Clock.systemDefaultZone());
         BudgetService budgetService = new BudgetServiceImpl(budgetDao, categoryDao, accessPolicy);
 
-        AnalyticsDao analyticsDao = new JdbcAnalyticsDao(connectionFactory);
+
         AnalyticsService analyticsService = new AnalyticsServiceImpl(analyticsDao, accessPolicy);
 
         AdminService adminService = new AdminServiceImpl(
