@@ -47,7 +47,7 @@ public class BudgetServiceImpl implements BudgetService {
         }
         Category category = categoryDao.findById(categoryId)
                 .orElseThrow(() -> new EntityNotFoundException("Category", categoryId));
-        accessPolicy.requireOwnerOrAdmin(session, category.userId());
+        accessPolicy.requireOwner(session, category.userId());
         if (category.type() != TransactionType.EXPENSE) {
             throw new ValidationException("Budget can be set only for expense categories");
         }

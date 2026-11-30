@@ -46,7 +46,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     public Category rename(UserSession session, long categoryId, String newName) {
         Category category = load(categoryId);
-        accessPolicy.requireOwnerOrAdmin(session, category.userId());
+        accessPolicy.requireOwner(session, category.userId());
         String cleanName = validateName(newName);
         ensureUnique(category.userId(), cleanName, category.type(), category.id());
         Category updated = new Category(category.id(), category.userId(), cleanName, category.type());
@@ -57,7 +57,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     public void delete(UserSession session, long categoryId) {
         Category category = load(categoryId);
-        accessPolicy.requireOwnerOrAdmin(session, category.userId());
+        accessPolicy.requireOwner(session, category.userId());
         boolean hasTransactions = !transactionDao.search(new TransactionFilter(
                 category.userId(), null, null, category.id(), null, null, null, null, 1, 0)).isEmpty();
         if (hasTransactions) {

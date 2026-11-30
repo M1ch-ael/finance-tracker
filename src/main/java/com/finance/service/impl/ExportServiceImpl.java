@@ -38,7 +38,7 @@ public class ExportServiceImpl implements ExportService {
 
     @Override
     public byte[] transactionsToCsv(UserSession session, TransactionFilter filter) {
-        accessPolicy.requireOwnerOrAdmin(session, filter.userId());
+        accessPolicy.requireOwner(session, filter.userId());
 
         Map<Long, Category> categories = new HashMap<>();
         for (Category category : categoryDao.findByUserId(filter.userId())) {

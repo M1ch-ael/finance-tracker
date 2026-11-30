@@ -34,7 +34,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 
     @Override
     public PeriodSummary monthSummary(UserSession session, long userId, YearMonth month) {
-        accessPolicy.requireOwnerOrAdmin(session, userId);
+        accessPolicy.requireOwner(session, userId);
         requireMonth(month);
         return analyticsDao.summary(userId, month.atDay(1), month.atEndOfMonth());
     }
@@ -42,7 +42,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
     @Override
     public List<CategoryTotal> totalsByCategory(UserSession session, long userId, YearMonth month,
                                                 TransactionType type) {
-        accessPolicy.requireOwnerOrAdmin(session, userId);
+        accessPolicy.requireOwner(session, userId);
         requireMonth(month);
         if (type == null) {
             throw new ValidationException("Type is required");
@@ -52,7 +52,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 
     @Override
     public List<MonthTotal> yearDynamics(UserSession session, long userId, int year) {
-        accessPolicy.requireOwnerOrAdmin(session, userId);
+        accessPolicy.requireOwner(session, userId);
         if (year < MIN_YEAR || year > MAX_YEAR) {
             throw new ValidationException("Year must be between " + MIN_YEAR + " and " + MAX_YEAR);
         }

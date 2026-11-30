@@ -67,13 +67,13 @@ public class TransactionServiceImpl implements TransactionService {
     @Override
     public Transaction get(UserSession session, long id) {
         Transaction transaction = load(id);
-        accessPolicy.requireOwnerOrAdmin(session, transaction.userId());
+        accessPolicy.requireOwner(session, transaction.userId());
         return transaction;
     }
 
     @Override
     public List<Transaction> search(UserSession session, TransactionFilter filter) {
-        accessPolicy.requireOwnerOrAdmin(session, filter.userId());
+        accessPolicy.requireOwner(session, filter.userId());
         if (filter.from() != null && filter.to() != null && filter.from().isAfter(filter.to())) {
             throw new ValidationException("Start date must not be after end date");
         }
@@ -89,7 +89,7 @@ public class TransactionServiceImpl implements TransactionService {
     @Override
     public Transaction update(UserSession session, long id, TransactionRequest request) {
         Transaction existing = load(id);
-        accessPolicy.requireOwnerOrAdmin(session, existing.userId());
+        accessPolicy.requireOwner(session, existing.userId());
         if (existing.status() == TransactionStatus.CANCELLED) {
             throw new BusinessRuleException("Cancelled transaction cannot be edited");
         }
@@ -111,7 +111,7 @@ public class TransactionServiceImpl implements TransactionService {
     @Override
     public Transaction changeStatus(UserSession session, long id, TransactionStatus target) {
         Transaction existing = load(id);
-        accessPolicy.requireOwnerOrAdmin(session, existing.userId());
+        accessPolicy.requireOwner(session, existing.userId());
         if (target == null) {
             throw new ValidationException("Target status is required");
         }
@@ -131,7 +131,7 @@ public class TransactionServiceImpl implements TransactionService {
     @Override
     public void delete(UserSession session, long id) {
         Transaction existing = load(id);
-        accessPolicy.requireOwnerOrAdmin(session, existing.userId());
+        accessPolicy.requireOwner(session, existing.userId());
         transactionDao.delete(id);
     }
 
