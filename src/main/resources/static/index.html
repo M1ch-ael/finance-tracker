@@ -49,6 +49,24 @@
     </section>
 
     <section class="card">
+        <h2>Лимиты расходов на месяц</h2>
+        <div class="form-grid">
+            <label>Категория <select id="b-category"></select></label>
+            <label>Лимит <input id="b-limit" type="number" step="0.01" min="0"></label>
+        </div>
+        <div class="row">
+            <button id="b-save">Установить лимит</button>
+        </div>
+        <p class="muted small">Месяц берётся из блока «Баланс за месяц». Учитываются только проведённые расходы.</p>
+        <table>
+            <thead>
+            <tr><th>Категория</th><th class="num">Лимит</th><th class="num">Потрачено</th><th class="num">Остаток</th><th>Использовано</th></tr>
+            </thead>
+            <tbody id="budget-body"></tbody>
+        </table>
+    </section>
+
+    <section class="card">
         <h2 id="form-title">Новая транзакция</h2>
         <div class="form-grid">
             <label>Категория <select id="t-category"></select></label>

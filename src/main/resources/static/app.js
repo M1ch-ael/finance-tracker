@@ -166,6 +166,15 @@ async function loadCategories() {
             textContent: '×', title: 'Удалить',
             onclick: () => deleteCategory(c)
         }))));
+
+    const budgetSelect = $('b-category');
+    const previousBudget = budgetSelect.value;
+    budgetSelect.replaceChildren(...categories
+        .filter(c => c.type === 'EXPENSE')
+        .map(c => new Option(c.name, c.id)));
+    if (previousBudget) {
+        budgetSelect.value = previousBudget;
+    }
 }
 
 async function loadBalance() {
@@ -174,9 +183,10 @@ async function loadBalance() {
         return;
     }
     const query = '?month=' + encodeURIComponent(month);
-    const [summary, totals] = await Promise.all([
+    const [summary, totals, budgets] = await Promise.all([
         api('GET', '/api/analytics/summary' + query),
-        api('GET', '/api/analytics/categories' + query + '&type=EXPENSE')
+        api('GET', '/api/analytics/categories' + query + '&type=EXPENSE'),
+        api('GET', '/api/budgets' + query)
     ]);
     $('stat-income').textContent = money(summary.income);
     $('stat-expense').textContent = money(summary.expense);
@@ -187,13 +197,64 @@ async function loadBalance() {
     if (totals.length === 0) {
         $('cat-totals').replaceChildren(
             el('tr', {}, el('td', {colSpan: 4, className: 'muted', textContent: 'Нет расходов за месяц'})));
+    } else {
+        $('cat-totals').replaceChildren(...totals.map(t => el('tr', {},
+            el('td', {textContent: t.categoryName}),
+            el('td', {className: 'num', textContent: money(t.total)}),
+            el('td', {className: 'num', textContent: String(t.count)}),
+            el('td', {className: 'num', textContent: money(t.average)}))));
+    }
+    renderBudgets(budgets, totals);
+}
+
+function renderBudgets(budgets, totals) {
+    if (budgets.length === 0) {
+        $('budget-body').replaceChildren(el('tr', {},
+            el('td', {colSpan: 5, className: 'muted', textContent: 'Лимиты на этот месяц не заданы'})));
         return;
     }
-    $('cat-totals').replaceChildren(...totals.map(t => el('tr', {},
-        el('td', {textContent: t.categoryName}),
-        el('td', {className: 'num', textContent: money(t.total)}),
-        el('td', {className: 'num', textContent: String(t.count)}),
-        el('td', {className: 'num', textContent: money(t.average)}))));
+    const spentByCategory = new Map(totals.map(t => [t.categoryId, Number(t.total)]));
+    $('budget-body').replaceChildren(...budgets.map(b => {
+        const category = categoryOf(b.categoryId);
+        const limit = Number(b.limitAmount);
+        const spent = spentByCategory.get(b.categoryId) || 0;
+        const left = limit - spent;
+        const percent = limit > 0 ? Math.min(100, Math.round(spent / limit * 100)) : 0;
+
+        const fill = el('span');
+        fill.style.width = percent + '%';
+        const bar = el('div', {
+            className: 'bar' + (spent > limit ? ' over' : percent >= 80 ? ' warn' : ''),
+            title: percent + '%'
+        }, fill);
+
+        return el('tr', {},
+            el('td', {textContent: category ? category.name : '#' + b.categoryId}),
+            el('td', {className: 'num', textContent: money(limit)}),
+            el('td', {className: 'num', textContent: money(spent)}),
+            el('td', {className: 'num ' + (left < 0 ? 'expense' : ''), textContent: money(left)}),
+            el('td', {}, bar));
+    }));
+}
+
+async function saveBudget() {
+    await guarded(async () => {
+        const month = $('month').value;
+        if (!month) {
+            throw new Error('Выберите месяц в блоке «Баланс за месяц»');
+        }
+        if (!$('b-category').value) {
+            throw new Error('Нет категорий расходов');
+        }
+        const limitText = $('b-limit').value;
+        await api('PUT', '/api/budgets', {
+            categoryId: Number($('b-category').value),
+            month,
+            limit: limitText === '' ? null : Number(limitText)
+        });
+        $('b-limit').value = '';
+        await loadBalance();
+    });
 }
 
 function filterParams() {
@@ -396,6 +457,7 @@ $('t-submit').onclick = submitTransaction;
 $('t-cancel').onclick = resetForm;
 $('c-add').onclick = addCategory;
 $('f-reset').onclick = resetFilters;
+$('b-save').onclick = saveBudget;
 for (const id of ['f-from', 'f-to', 'f-category', 'f-type', 'f-status', 'f-q', 'f-sort']) {
     $(id).addEventListener('change', applyFilters);
 }
