@@ -40,7 +40,8 @@ public class Main {
 
         AccessPolicy accessPolicy = new AccessPolicy();
 
-        CategoryService categoryService = new CategoryServiceImpl(categoryDao, transactionDao, accessPolicy);
+        CategoryService categoryService = new CategoryServiceImpl(
+                categoryDao, transactionDao, budgetDao, unitOfWork, accessPolicy);
 
 
         TransactionService transactionService = new TransactionServiceImpl(
