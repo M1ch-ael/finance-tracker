@@ -1,6 +1,7 @@
 package com.finance;
 
 import com.finance.config.AppConfig;
+import com.finance.config.LoggingSetup;
 import com.finance.dao.*;
 import com.finance.dao.jdbc.*;
 import com.finance.db.ConnectionFactory;
@@ -19,6 +20,9 @@ import java.util.Map;
 public class Main {
 
     public static void main(String[] args) {
+        System.setProperty("java.util.logging.manager", "com.finance.config.AppLogManager");
+        LoggingSetup.init(Path.of("logs"));
+
         AppConfig config = AppConfig.load(Path.of("config.properties"));
 
         ConnectionFactory connectionFactory = new ConnectionFactory(
