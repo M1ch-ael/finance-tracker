@@ -17,4 +17,6 @@ public interface CategoryDao {
     void update(Category category);
 
     void delete(long id);
+
+    void deleteByUser(long userId);
 }

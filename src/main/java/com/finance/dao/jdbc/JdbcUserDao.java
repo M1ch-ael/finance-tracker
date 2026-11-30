@@ -2,15 +2,19 @@ package com.finance.dao.jdbc;
 
 import com.finance.dao.UserDao;
 import com.finance.db.ConnectionFactory;
+import com.finance.dto.UserSummary;
 import com.finance.exception.DataAccessException;
 import com.finance.model.Role;
 import com.finance.model.User;
+import com.finance.exception.EntityNotFoundException;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 public class JdbcUserDao implements UserDao {
@@ -95,5 +99,43 @@ public class JdbcUserDao implements UserDao {
                 rs.getString("password_hash"),
                 rs.getString("salt"),
                 Role.valueOf(rs.getString("role")));
+    }
+
+    private static final String DELETE = "DELETE FROM users WHERE id = ?";
+    private static final String SUMMARIES =
+            "SELECT u.id, u.username, u.role, COUNT(t.id) AS tx_count "
+                    + "FROM users u LEFT JOIN transactions t ON t.user_id = u.id "
+                    + "GROUP BY u.id, u.username, u.role ORDER BY u.id";
+
+    @Override
+    public void delete(long id) {
+        try (Connection connection = connectionFactory.getConnection();
+             PreparedStatement ps = connection.prepareStatement(DELETE)) {
+            ps.setLong(1, id);
+            if (ps.executeUpdate() == 0) {
+                throw new EntityNotFoundException("User", id);
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Cannot delete user, id=" + id, e);
+        }
+    }
+
+    @Override
+    public List<UserSummary> findAllWithTransactionCount() {
+        try (Connection connection = connectionFactory.getConnection();
+             PreparedStatement ps = connection.prepareStatement(SUMMARIES);
+             ResultSet rs = ps.executeQuery()) {
+            List<UserSummary> result = new ArrayList<>();
+            while (rs.next()) {
+                result.add(new UserSummary(
+                        rs.getLong("id"),
+                        rs.getString("username"),
+                        Role.valueOf(rs.getString("role")),
+                        rs.getLong("tx_count")));
+            }
+            return result;
+        } catch (SQLException e) {
+            throw new DataAccessException("Cannot list users", e);
+        }
     }
 }

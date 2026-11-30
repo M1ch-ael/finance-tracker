@@ -112,6 +112,19 @@ public class JdbcCategoryDao implements CategoryDao {
         }
     }
 
+    private static final String DELETE_BY_USER = "DELETE FROM categories WHERE user_id = ?";
+
+    @Override
+    public void deleteByUser(long userId) {
+        try (Connection connection = connectionFactory.getConnection();
+             PreparedStatement ps = connection.prepareStatement(DELETE_BY_USER)) {
+            ps.setLong(1, userId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException("Cannot delete categories of user " + userId, e);
+        }
+    }
+
     private Category mapRow(ResultSet rs) throws SQLException {
         return new Category(
                 rs.getLong("id"),

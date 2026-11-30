@@ -15,4 +15,11 @@ public interface BudgetDao {
     List<Budget> findByUserAndMonth(long userId, LocalDate monthStart);
 
     void updateLimit(long id, java.math.BigDecimal limitAmount);
+
+    /** Как find, но блокирует строку бюджета до конца транзакции (SELECT ... FOR UPDATE). */
+    Optional<Budget> findForUpdate(long userId, long categoryId, LocalDate monthStart);
+
+    void deleteByCategory(long categoryId);
+
+    void deleteByUser(long userId);
 }

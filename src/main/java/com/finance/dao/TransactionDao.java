@@ -26,4 +26,6 @@ public interface TransactionDao {
 
     /** Сумма транзакций пользователя по категории и статусу за период (включительно). 0, если нет записей. */
     BigDecimal sumAmount(long userId, long categoryId, TransactionStatus status, LocalDate from, LocalDate to);
+
+    void deleteByUser(long userId);
 }

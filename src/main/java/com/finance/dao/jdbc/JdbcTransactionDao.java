@@ -180,6 +180,19 @@ public class JdbcTransactionDao implements TransactionDao {
         }
     }
 
+    private static final String DELETE_BY_USER = "DELETE FROM transactions WHERE user_id = ?";
+
+    @Override
+    public void deleteByUser(long userId) {
+        try (Connection connection = connectionFactory.getConnection();
+             PreparedStatement ps = connection.prepareStatement(DELETE_BY_USER)) {
+            ps.setLong(1, userId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException("Cannot delete transactions of user " + userId, e);
+        }
+    }
+
     private Transaction mapRow(ResultSet rs) throws SQLException {
         return new Transaction(
                 rs.getLong("id"),

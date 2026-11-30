@@ -31,6 +31,10 @@ public class JdbcBudgetDao implements BudgetDao {
 
     private final ConnectionFactory connectionFactory;
 
+    private static final String SELECT_ONE_FOR_UPDATE = SELECT_ONE + " FOR UPDATE";
+    private static final String DELETE_BY_CATEGORY = "DELETE FROM budgets WHERE category_id = ?";
+    private static final String DELETE_BY_USER = "DELETE FROM budgets WHERE user_id = ?";
+
     public JdbcBudgetDao(ConnectionFactory connectionFactory) {
         this.connectionFactory = connectionFactory;
     }
@@ -58,8 +62,17 @@ public class JdbcBudgetDao implements BudgetDao {
 
     @Override
     public Optional<Budget> find(long userId, long categoryId, LocalDate monthStart) {
+        return findOne(SELECT_ONE, userId, categoryId, monthStart);
+    }
+
+    @Override
+    public Optional<Budget> findForUpdate(long userId, long categoryId, LocalDate monthStart) {
+        return findOne(SELECT_ONE_FOR_UPDATE, userId, categoryId, monthStart);
+    }
+
+    private Optional<Budget> findOne(String sql, long userId, long categoryId, LocalDate monthStart) {
         try (Connection connection = connectionFactory.getConnection();
-             PreparedStatement ps = connection.prepareStatement(SELECT_ONE)) {
+             PreparedStatement ps = connection.prepareStatement(sql)) {
             ps.setLong(1, userId);
             ps.setLong(2, categoryId);
             ps.setObject(3, monthStart);
@@ -68,6 +81,26 @@ public class JdbcBudgetDao implements BudgetDao {
             }
         } catch (SQLException e) {
             throw new DataAccessException("Cannot find budget", e);
+        }
+    }
+
+    @Override
+    public void deleteByCategory(long categoryId) {
+        executeDelete(DELETE_BY_CATEGORY, categoryId);
+    }
+
+    @Override
+    public void deleteByUser(long userId) {
+        executeDelete(DELETE_BY_USER, userId);
+    }
+
+    private void executeDelete(String sql, long id) {
+        try (Connection connection = connectionFactory.getConnection();
+             PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException("Cannot delete budgets", e);
         }
     }
 
