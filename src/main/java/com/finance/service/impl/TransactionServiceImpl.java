@@ -3,6 +3,7 @@ package com.finance.service.impl;
 import com.finance.dao.BudgetDao;
 import com.finance.dao.CategoryDao;
 import com.finance.dao.TransactionDao;
+import com.finance.dao.UnitOfWork;
 import com.finance.dto.TransactionFilter;
 import com.finance.dto.TransactionRequest;
 import com.finance.dto.UserSession;
@@ -23,6 +24,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 public class TransactionServiceImpl implements TransactionService {
 
@@ -35,14 +37,18 @@ public class TransactionServiceImpl implements TransactionService {
     private final TransactionDao transactionDao;
     private final CategoryDao categoryDao;
     private final BudgetDao budgetDao;
+    private final UnitOfWork unitOfWork;
     private final AccessPolicy accessPolicy;
     private final Clock clock;
+    private final UserLocks userLocks = new UserLocks();
 
     public TransactionServiceImpl(TransactionDao transactionDao, CategoryDao categoryDao,
-                                  BudgetDao budgetDao, AccessPolicy accessPolicy, Clock clock) {
+                                  BudgetDao budgetDao, UnitOfWork unitOfWork,
+                                  AccessPolicy accessPolicy, Clock clock) {
         this.transactionDao = transactionDao;
         this.categoryDao = categoryDao;
         this.budgetDao = budgetDao;
+        this.unitOfWork = unitOfWork;
         this.accessPolicy = accessPolicy;
         this.clock = clock;
     }
@@ -57,11 +63,15 @@ public class TransactionServiceImpl implements TransactionService {
         TransactionStatus status = request.date().isAfter(LocalDate.now(clock))
                 ? TransactionStatus.PLANNED
                 : TransactionStatus.COMPLETED;
-        if (status == TransactionStatus.COMPLETED) {
-            checkBudget(session.id(), category, request.date(), request.amount(), null);
-        }
-        return transactionDao.create(new Transaction(0, session.id(), category.id(),
-                request.amount(), cleanDescription(request.description()), request.date(), status, null));
+        Transaction draft = new Transaction(0, session.id(), category.id(), request.amount(),
+                cleanDescription(request.description()), request.date(), status, null);
+
+        return atomically(session.id(), () -> {
+            if (status == TransactionStatus.COMPLETED) {
+                checkBudget(session.id(), category, request.date(), request.amount(), null);
+            }
+            return transactionDao.create(draft);
+        });
     }
 
     @Override
@@ -88,44 +98,53 @@ public class TransactionServiceImpl implements TransactionService {
 
     @Override
     public Transaction update(UserSession session, long id, TransactionRequest request) {
-        Transaction existing = load(id);
-        accessPolicy.requireOwner(session, existing.userId());
-        if (existing.status() == TransactionStatus.CANCELLED) {
-            throw new BusinessRuleException("Cancelled transaction cannot be edited");
-        }
         validate(request);
+        Transaction owned = load(id);
+        accessPolicy.requireOwner(session, owned.userId());
         Category category = loadCategory(request.categoryId());
-        if (category.userId() != existing.userId()) {
+        if (category.userId() != session.id()) {
             throw new AccessDeniedException("Category belongs to another user");
         }
-        if (existing.status() == TransactionStatus.COMPLETED) {
-            checkBudget(existing.userId(), category, request.date(), request.amount(), existing);
-        }
-        Transaction updated = new Transaction(existing.id(), existing.userId(), category.id(),
-                request.amount(), cleanDescription(request.description()), request.date(),
-                existing.status(), existing.createdAt());
-        transactionDao.update(updated);
-        return updated;
+
+        return atomically(session.id(), () -> {
+            Transaction existing = load(id); // перечитываем под блокировкой: статус мог измениться
+            if (existing.status() == TransactionStatus.CANCELLED) {
+                throw new BusinessRuleException("Cancelled transaction cannot be edited");
+            }
+            if (existing.status() == TransactionStatus.COMPLETED) {
+                checkBudget(existing.userId(), category, request.date(), request.amount(), existing);
+            }
+            Transaction updated = new Transaction(existing.id(), existing.userId(), category.id(),
+                    request.amount(), cleanDescription(request.description()), request.date(),
+                    existing.status(), existing.createdAt());
+            transactionDao.update(updated);
+            return updated;
+        });
     }
 
     @Override
     public Transaction changeStatus(UserSession session, long id, TransactionStatus target) {
-        Transaction existing = load(id);
-        accessPolicy.requireOwner(session, existing.userId());
         if (target == null) {
             throw new ValidationException("Target status is required");
         }
-        if (!existing.status().canTransitionTo(target)) {
-            throw new BusinessRuleException(
-                    "Cannot change status from " + existing.status() + " to " + target);
-        }
-        if (target == TransactionStatus.COMPLETED) {
-            Category category = loadCategory(existing.categoryId());
-            checkBudget(existing.userId(), category, existing.date(), existing.amount(), null);
-        }
-        transactionDao.updateStatus(id, target);
-        return new Transaction(existing.id(), existing.userId(), existing.categoryId(),
-                existing.amount(), existing.description(), existing.date(), target, existing.createdAt());
+        Transaction owned = load(id);
+        accessPolicy.requireOwner(session, owned.userId());
+
+        return atomically(session.id(), () -> {
+            Transaction existing = load(id);
+            if (!existing.status().canTransitionTo(target)) {
+                throw new BusinessRuleException(
+                        "Cannot change status from " + existing.status() + " to " + target);
+            }
+            if (target == TransactionStatus.COMPLETED) {
+                Category category = loadCategory(existing.categoryId());
+                checkBudget(existing.userId(), category, existing.date(), existing.amount(), null);
+            }
+            transactionDao.updateStatus(id, target);
+            return new Transaction(existing.id(), existing.userId(), existing.categoryId(),
+                    existing.amount(), existing.description(), existing.date(), target,
+                    existing.createdAt());
+        });
     }
 
     @Override
@@ -136,8 +155,17 @@ public class TransactionServiceImpl implements TransactionService {
     }
 
     /**
+     * Замок потока снаружи, транзакция БД внутри: замок снимается только после commit,
+     * поэтому следующий запрос уже видит записанные данные.
+     */
+    private <T> T atomically(long userId, Supplier<T> work) {
+        return userLocks.withLock(userId, () -> unitOfWork.execute(work));
+    }
+
+    /**
      * Проверяет, что проведение расхода не превысит месячный лимит категории.
-     * replaced - старая версия редактируемой транзакции: её сумма не должна считаться дважды.
+     * Строка бюджета блокируется (FOR UPDATE) до конца транзакции.
+     * replaced - старая версия редактируемой транзакции: её сумма не считается дважды.
      */
     private void checkBudget(long userId, Category category, LocalDate date,
                              BigDecimal newAmount, Transaction replaced) {
@@ -145,7 +173,7 @@ public class TransactionServiceImpl implements TransactionService {
             return;
         }
         LocalDate monthStart = date.withDayOfMonth(1);
-        Optional<Budget> budget = budgetDao.find(userId, category.id(), monthStart);
+        Optional<Budget> budget = budgetDao.findForUpdate(userId, category.id(), monthStart);
         if (budget.isEmpty()) {
             return;
         }

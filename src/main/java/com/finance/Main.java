@@ -45,7 +45,7 @@ public class Main {
 
 
         TransactionService transactionService = new TransactionServiceImpl(
-                transactionDao, categoryDao, budgetDao, accessPolicy, Clock.systemDefaultZone());
+                transactionDao, categoryDao, budgetDao, unitOfWork, accessPolicy, Clock.systemDefaultZone());
         BudgetService budgetService = new BudgetServiceImpl(budgetDao, categoryDao, accessPolicy);
 
 
