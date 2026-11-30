@@ -9,6 +9,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 
 public class WebServer {
@@ -43,8 +44,16 @@ public class WebServer {
     }
 
     public void stop() {
-        server.stop(1);
+        server.stop(1); // ждём до 1 секунды, пока завершатся текущие запросы
         executor.shutdown();
+        try {
+            if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
         LOG.info("Web server stopped");
     }
 }
