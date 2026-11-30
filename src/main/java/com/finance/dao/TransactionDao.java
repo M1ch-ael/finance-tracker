@@ -28,4 +28,7 @@ public interface TransactionDao {
     BigDecimal sumAmount(long userId, long categoryId, TransactionStatus status, LocalDate from, LocalDate to);
 
     void deleteByUser(long userId);
+
+    /** Запланированные транзакции, дата которых уже наступила (включая сегодня). */
+    List<Transaction> findDuePlanned(LocalDate today);
 }

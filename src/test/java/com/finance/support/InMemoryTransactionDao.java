@@ -93,4 +93,11 @@ public class InMemoryTransactionDao implements TransactionDao {
     public void deleteByUser(long userId) {
         items.values().removeIf(t -> t.userId() == userId);
     }
+
+    @Override
+    public List<Transaction> findDuePlanned(LocalDate today) {
+        return items.values().stream()
+                .filter(t -> t.status() == TransactionStatus.PLANNED && !t.date().isAfter(today))
+                .toList();
+    }
 }

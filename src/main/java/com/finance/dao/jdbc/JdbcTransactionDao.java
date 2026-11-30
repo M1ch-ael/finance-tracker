@@ -227,4 +227,25 @@ public class JdbcTransactionDao implements TransactionDao {
             throw new DataAccessException("Cannot calculate sum", e);
         }
     }
+
+    private static final String SELECT_DUE_PLANNED =
+            "SELECT " + COLUMNS + " FROM transactions t "
+                    + "WHERE t.status = 'PLANNED' AND t.tx_date <= ? ORDER BY t.tx_date, t.id";
+
+    @Override
+    public List<Transaction> findDuePlanned(LocalDate today) {
+        try (Connection connection = connectionFactory.getConnection();
+             PreparedStatement ps = connection.prepareStatement(SELECT_DUE_PLANNED)) {
+            ps.setObject(1, today);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<Transaction> result = new ArrayList<>();
+                while (rs.next()) {
+                    result.add(mapRow(rs));
+                }
+                return result;
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Cannot load due planned transactions", e);
+        }
+    }
 }

@@ -23,15 +23,17 @@ class JdbcUnitOfWorkTest {
     private JdbcUnitOfWork unitOfWork;
     private JdbcUserDao userDao;
     private JdbcCategoryDao categoryDao;
+    private long usersBefore;
 
     @BeforeEach
     void setUp() {
         String file = tempDir.resolve("test-db").toAbsolutePath().toString().replace('\\', '/');
         ConnectionFactory factory = new ConnectionFactory("jdbc:h2:file:" + file, "sa", "");
-        new SchemaInitializer(factory).init();
+        new SchemaInitializer(factory).init(); // на пустой базе загружается демо-пользователь
         unitOfWork = new JdbcUnitOfWork(factory);
         userDao = new JdbcUserDao(factory);
         categoryDao = new JdbcCategoryDao(factory);
+        usersBefore = userDao.count(); // тесты сравнивают с исходным состоянием, а не с нулём
     }
 
     private User newUser() {
@@ -46,7 +48,7 @@ class JdbcUnitOfWorkTest {
         });
 
         long userId = userDao.findByUsername("alice").orElseThrow().id();
-        assertEquals(1, userDao.count());
+        assertEquals(usersBefore + 1, userDao.count());
         assertEquals(1, categoryDao.findByUserId(userId).size());
     }
 
@@ -57,7 +59,8 @@ class JdbcUnitOfWorkTest {
             throw new IllegalStateException("boom");
         }));
 
-        assertEquals(0, userDao.count());
+        assertEquals(usersBefore, userDao.count());
+        assertTrue(userDao.findByUsername("alice").isEmpty());
     }
 
     @Test
@@ -68,6 +71,7 @@ class JdbcUnitOfWorkTest {
             categoryDao.create(new Category(0, 9999, "Ghost", TransactionType.EXPENSE));
         }));
 
-        assertEquals(0, userDao.count());
+        assertEquals(usersBefore, userDao.count());
+        assertTrue(userDao.findByUsername("alice").isEmpty());
     }
 }
